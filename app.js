@@ -35,6 +35,7 @@ function goalAmount(g,value){return g.unit==='R$'?money(Math.round(value*100)):n
 function progress(g){return `<div class="track" role="progressbar" aria-label="${esc(g.name)}" aria-valuenow="${goalProgress(g)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${goalProgress(g)}%"></span></div>`}
 function goalGallery(g){return g.images?.length?`<div class="goal-gallery" aria-label="Imagens de inspiração">${g.images.map((image,index)=>`<button class="inspiration-thumb" data-view-goal="${esc(g.id)}" data-image-index="${index}" aria-label="Ampliar imagem ${index+1} de ${esc(g.name)}"><img src="${esc(image.data)}" alt="${esc(image.name)}" loading="lazy"></button>`).join('')}</div>`:''}
 function render(){
+ if(window.WorkUI)window.WorkUI.render();
  const today=localToday(),currentMonth=today.slice(0,7),totals=M.totals(state,month),homeTotals=M.totals(state,currentMonth);
  const pending=state.tasks.filter(t=>!t.done),focus=pending.filter(t=>!t.due||t.due<=today).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
  const active=state.goals.filter(g=>g.current<g.target);

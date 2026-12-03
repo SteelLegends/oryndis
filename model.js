@@ -70,6 +70,8 @@ function validate(input){
  for(const r of p.taskCompletions){if(!r||!text(r.id,100)||!r.id||completionIds.has(r.id)||!text(r.name,160)||!r.name.trim()||typeof r.urgent!=='boolean'||(r.date!==''&&!date(r.date)))throw Error('Histórico de tarefas inválido.');completionIds.add(r.id)}
  for(const day of p.daysResolved){if(!date(day)||days.has(day))throw Error('Histórico de dias inválido.');days.add(day)}
  for(const r of p.goalMilestones){if(!r||!text(r.id,100)||!r.id||milestoneIds.has(r.id)||!text(r.name,160)||!r.name.trim()||typeof r.half!=='boolean'||typeof r.full!=='boolean'||(r.full&&!r.half))throw Error('Histórico de metas inválido.');milestoneIds.add(r.id)}
+ const wm=typeof module!=='undefined'&&module.exports?require('./work-model.js'):root.WorkModel;
+ if(wm){data.work=wm.validate(data.work??wm.empty())}else if(data.work)throw Error('Modelo WORK indisponível.');
  return data;
 }
 function amount(value,{signed=false,zero=false}={}){
