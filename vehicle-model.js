@@ -1,0 +1,9 @@
+(function(root){'use strict';
+const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e14;
+const balance=p=>p.base+p.entries.reduce((n,e)=>n+e.cents,0);
+function validate(p){if(!p||!validMoney(p.base)||!validMoney(p.monthly)||!Array.isArray(p.costs)||p.costs.length!==5||p.costs.some(n=>!validMoney(n))||!Array.isArray(p.entries)||p.entries.length>20000)throw Error('Planejamento veicular inválido.');const ids=new Set();let total=p.base;for(const e of p.entries){if(!e||typeof e.id!=='string'||!e.id||e.id.length>100||ids.has(e.id)||!Number.isSafeInteger(e.cents)||!e.cents||Math.abs(e.cents)>1e14||typeof e.note!=='string'||e.note.length>160||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.date+'T12:00:00Z'))||new Date(e.date+'T12:00:00Z').toISOString().slice(0,10)!==e.date)throw Error('Movimentação da reserva inválida.');ids.add(e.id);total+=e.cents;if(!validMoney(total))throw Error('A reserva não pode ficar negativa.')}return p}
+function plan(g){return g.vehiclePlan?JSON.parse(JSON.stringify(g.vehiclePlan)):{base:Math.round(g.current*100),monthly:0,costs:[0,0,0,0,0],entries:[]}}
+function move(g,cents,date,note,id){const p=plan(g);p.entries.push({id,cents,date,note});validate(p);return {...g,vehiclePlan:p,current:balance(p)/100}}
+function summary(g){const p=plan(g),reserved=balance(p),remaining=Math.max(0,Math.round(g.target*100)-reserved);return {reserved,remaining,months:remaining===0?0:p.monthly?Math.ceil(remaining/p.monthly):null,cost:p.costs.reduce((a,b)=>a+b,0),monthly:p.monthly}}
+const api={validate,balance,plan,move,summary};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VehicleModel=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

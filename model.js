@@ -1,5 +1,6 @@
 (function(root){
 'use strict';
+const VM=typeof module!=='undefined'&&module.exports?require('./vehicle-model.js'):root.VehicleModel;
 const KEY='meu-painel-v1'; // Preserve the storage location during upgrades.
 const defaultCategories=()=>['Carro','Alimentação','Cartão','Compras online','Compras físicas','Outros'].map((name,i)=>({id:'category-'+i,name,images:[]}));
 const emptyProfile=()=>({name:'Meu perfil',taskCompletions:[],daysResolved:[],goalMilestones:[]});
@@ -51,6 +52,7 @@ function validate(input){
    if(type==='tasks'&&r.routineId!==undefined&&!text(r.routineId,60))throw Error('Rotina da tarefa inválida.');
    if(type==='tasks'&&(!text(r.area,80)||!['Normal','Alta'].includes(r.priority)||typeof r.done!=='boolean'||(r.due!==''&&!date(r.due))))throw Error('Tarefa inválida.');
    if(type==='goals'&&(!text(r.description,1000)||!text(r.unit,40)||!number(r.current)||!number(r.target)||r.target<=0||(r.due!==''&&!date(r.due))))throw Error('Meta inválida.');
+   if(type==='goals'&&r.vehiclePlan!==undefined){VM.validate(r.vehiclePlan);if(r.unit!=='R$'||Math.round(r.current*100)!==VM.balance(r.vehiclePlan))throw Error('Reserva veicular divergente da meta.');}
    if(type==='goals'&&!validImages(r.images))throw Error('Imagens da meta inválidas. Use até 4 imagens adicionadas pelo painel.');
    if(type==='goals'&&r.vehicleModel!==undefined&&!text(r.vehicleModel,120))throw Error('Marca e modelo inválidos. Use até 120 caracteres.');
    if(type==='goals'&&r.templateId!==undefined&&!['vehicle','travel','reserve','housing','exercise'].includes(r.templateId))throw Error('Modelo de meta inválido.');
@@ -93,11 +95,12 @@ function upsert(data,type,record){
  const next=validate(data);record=JSON.parse(JSON.stringify(record));
  if(type==='transactions'&&!record.categoryId){const c=next.categories.find(c=>normalized(c.name)===normalized(record.category||'Outros'));if(!c)throw Error('Selecione uma categoria.');record.categoryId=c.id}
  if(type==='categories')next.transactions.forEach(r=>{if(r.categoryId===record.id)r.category=record.name});
+ if(type==='goals'){const previous=next.goals.find(g=>g.id===record.id);if(previous?.vehiclePlan&&!record.vehiclePlan){const delta=Math.round(record.current*100)-Math.round(previous.current*100);record.vehiclePlan=VM.plan(previous);if(delta){const d=new Date();const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');record=VM.move(record,delta,day,'Ajuste pela edição da meta','adjust-'+Date.now()+'-'+Math.random().toString(36).slice(2));}}}
  const i=next[type].findIndex(r=>r.id===record.id);if(i<0)next[type].push(record);else next[type][i]=record;
  return validate(next);
 }
 function remove(data,type,id){const next=validate(data);if(!Array.isArray(next[type]))throw Error('Tipo inválido.');if(type==='categories'&&next.transactions.some(r=>r.categoryId===id))throw Error('Esta categoria possui lançamentos. Mude a categoria desses registros antes de excluir.');next[type]=next[type].filter(r=>r.id!==id);return next}
-function addGoalValue(data,id,value){if(!number(value)||value<=0)throw Error('Informe um valor maior que zero.');const g=data.goals.find(g=>g.id===id);if(!g)throw Error('Meta não encontrada.');return upsert(data,'goals',{...g,current:Math.round((g.current+value)*100)/100})}
+function addGoalValue(data,id,value){if(!number(value)||value<=0)throw Error('Informe um valor maior que zero.');const g=data.goals.find(g=>g.id===id);if(!g)throw Error('Meta não encontrada.');const updated={...g,current:Math.round((g.current+value)*100)/100};delete updated.vehiclePlan;return upsert(data,'goals',updated)}
 function save(storage,data){const valid=validate(data);storage.setItem(KEY,JSON.stringify(valid));return valid}
 function load(storage){const raw=storage.getItem(KEY);return raw===null?empty():validate(JSON.parse(raw))}
 function dailySummary(data,month,today){
