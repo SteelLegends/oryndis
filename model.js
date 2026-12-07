@@ -2,6 +2,7 @@
 'use strict';
 const VM=typeof module!=='undefined'&&module.exports?require('./vehicle-model.js'):root.VehicleModel;
 const KEY='meu-painel-v1'; // Preserve the storage location during upgrades.
+const incomeCategories=()=>['Venda','Cashback','Dividendo','Rentabilidade'].map((name,i)=>({id:'income-category-'+i,name}));
 const defaultCategories=()=>['Carro','Alimentação','Cartão','Compras online','Compras físicas','Outros'].map((name,i)=>({id:'category-'+i,name,images:[]}));
 const emptyProfile=()=>({name:'Meu perfil',taskCompletions:[],daysResolved:[],goalMilestones:[]});
 const empty=()=>({version:3,tasks:[],goals:[],transactions:[],categories:defaultCategories(),closings:[],profile:emptyProfile(),routines:[],weekReviews:[],openings:[],investments:[],investorDays:[]});
@@ -63,7 +64,7 @@ function validate(input){
  }
  const categoryIds=new Set(data.categories.map(c=>c.id));const names=new Set();
  for(const c of data.categories){if(names.has(normalized(c.name)))throw Error('Já existe uma categoria com esse nome.');names.add(normalized(c.name))}
- if(data.transactions.some(r=>!categoryIds.has(r.categoryId)))throw Error('Categoria do lançamento não encontrada.');
+ if(data.transactions.some(r=>!categoryIds.has(r.categoryId)&&!(r.type==='income'&&incomeCategories().some(c=>c.id===r.categoryId))))throw Error('Categoria do lançamento não encontrada.');
  for(const key of ['updatedAt','exportedAt'])if(data[key]!==undefined&&(typeof data[key]!=='string'||!Number.isFinite(Date.parse(data[key]))))throw Error('Data do backup inválida.');
  const p=data.profile;
  if(!p||!text(p.name,60)||!p.name.trim())throw Error('Perfil inválido.');
@@ -93,7 +94,7 @@ function taskAgenda(data,day){return {day:data.tasks.filter(t=>t.due===day),urge
 function upsert(data,type,record){
  if(!['tasks','goals','transactions','categories','closings','routines','weekReviews','openings','investments'].includes(type))throw Error('Tipo de registro inválido.');
  const next=validate(data);record=JSON.parse(JSON.stringify(record));
- if(type==='transactions'&&!record.categoryId){const c=next.categories.find(c=>normalized(c.name)===normalized(record.category||'Outros'));if(!c)throw Error('Selecione uma categoria.');record.categoryId=c.id}
+ if(type==='transactions'&&!record.categoryId){const c=(record.type==='income'?[...incomeCategories(),...next.categories]:next.categories).find(c=>normalized(c.name)===normalized(record.category||'Outros'));if(!c)throw Error('Selecione uma categoria.');record.categoryId=c.id}
  if(type==='categories')next.transactions.forEach(r=>{if(r.categoryId===record.id)r.category=record.name});
  if(type==='goals'){const previous=next.goals.find(g=>g.id===record.id);if(previous?.vehiclePlan&&!record.vehiclePlan){const delta=Math.round(record.current*100)-Math.round(previous.current*100);record.vehiclePlan=VM.plan(previous);if(delta){const d=new Date();const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');record=VM.move(record,delta,day,'Ajuste pela edição da meta','adjust-'+Date.now()+'-'+Math.random().toString(36).slice(2));}}}
  const i=next[type].findIndex(r=>r.id===record.id);if(i<0)next[type].push(record);else next[type][i]=record;
@@ -115,6 +116,6 @@ function dailySummary(data,month,today){
  const forecastIncome=sum(future,'income'),forecastExpense=sum(future,'expense');
  return {opening,source,cutoff,end,income,expense,current:opening===null?null:opening+income-expense,pending:sum(pending,'expense'),overdue:sum(pending.filter(t=>t.date<today),'expense'),forecastIncome,forecastExpense,projected:opening===null?null:opening+income-expense+forecastIncome-forecastExpense,records,pendingRecords:pending};
 }
-const api={dailySummary,KEY,empty,validate,migrate,amount,totals,upsert,remove,save,load,date,isMonth,previousMonth,closingSummary,categoryTotals,taskAgenda,addGoalValue};
+const api={incomeCategories,dailySummary,KEY,empty,validate,migrate,amount,totals,upsert,remove,save,load,date,isMonth,previousMonth,closingSummary,categoryTotals,taskAgenda,addGoalValue};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PanelModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -19,7 +19,7 @@ const DailyFinance=(()=>{
   $('#form-error').textContent='';$('#edit-form button[type="submit"]').disabled=false;$('#editor').showModal();$('#fields input').focus();return true;
  }
  function submit(type,values,id){if(type!=='openings')return false;const next=M.upsert(state,'openings',{id,name:'Saldo inicial de '+id,cents:M.amount(values.value,{signed:true,zero:true})});if(commit(next))closeEditor();else $('#form-error').textContent='Não foi possível salvar o saldo inicial.';return true;}
- function init(){document.addEventListener('click',e=>{const b=e.target.closest('[data-daily-new]');if(b){openEditorBase('transactions');$('#fields [name="type"]').value=b.dataset.dailyNew;}})}
+ function init(){document.addEventListener('click',e=>{const b=e.target.closest('[data-daily-new]');if(b){openEditorBase('transactions');$('#fields [name="type"]').value=b.dataset.dailyNew;$('#fields [name="type"]').dispatchEvent(new Event('change',{bubbles:true}));}})}
  const openEditorBase=(...args)=>globalThis.openEditor(...args);
  return {render,openEditor,submit,init};
 })();

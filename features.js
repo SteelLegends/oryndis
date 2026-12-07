@@ -9,7 +9,7 @@ const FeatureUI=(()=>{
  const amountText=n=>(n>0?'+ ':'')+money(n);
  const differenceLabel=s=>s.difference===null?'Cadastre o fechamento deste mês e do mês anterior para comparar.':`${amountText(s.difference)} em relação a ${shortMonth(s.previous.month)}`;
  const featureButton=(action,label,extra='',className='secondary')=>`<button class="${className}" data-feature="${action}" ${extra}>${label}</button>`;
- const categoryName=id=>state.categories.find(c=>c.id===id)?.name||'Outros';
+ const categoryName=id=>[...state.categories,...M.incomeCategories()].find(c=>c.id===id)?.name||'Outros';
  function categoryIcon(category){
   const name=category.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const shapes={
@@ -126,8 +126,14 @@ const FeatureUI=(()=>{
    const priority=$('#fields [name="priority"]');priority.options[0].text='Normal · na agenda';priority.options[1].text='Urgente · em destaque';
   }
   if(type==='transactions'){
-   const input=$('#fields [name="category"]');const selected=r?.categoryId||categoryId||state.categories.find(c=>c.name==='Outros')?.id;
-   input.outerHTML=`<select name="category" required>${state.categories.map(c=>`<option value="${esc(c.name)}" ${c.id===selected?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
+   const input=$('#fields [name="category"]'),typeInput=$('#fields [name="type"]');
+   input.outerHTML='<select name="category" required></select>';
+   const remembered={};if(r)remembered[r.type]=r.category;else remembered.expense=state.categories.find(c=>c.id===categoryId)?.name||'Outros';
+   let lastType=typeInput.value;
+   const refresh=()=>{const select=$('#fields [name="category"]');if(select.value)remembered[lastType]=select.value;const kind=typeInput.value;let options=kind==='income'?M.incomeCategories():state.categories;
+    if(r&&r.type===kind&&!options.some(c=>c.name===r.category))options=[...options,{name:r.category,legacy:true}];
+    select.innerHTML=options.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+(c.legacy?' (categoria anterior)':'')+'</option>').join('');if(options.some(c=>c.name===remembered[kind]))select.value=remembered[kind];lastType=kind;
+   };typeInput.addEventListener('change',refresh);refresh();
    $('#fields > .hint').textContent='Entradas e saídas atualizam o acompanhamento diário. O fechamento mensal continua independente. Use uma única categoria por lançamento; ao marcar Realizado, informe a data em que recebeu ou pagou.';
    if(!r)$('#fields [name="date"]').value=month===localToday().slice(0,7)?localToday():month+'-01';
   }
