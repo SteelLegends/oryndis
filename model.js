@@ -2,7 +2,7 @@
 'use strict';
 const VM=typeof module!=='undefined'&&module.exports?require('./vehicle-model.js'):root.VehicleModel;
 const KEY='meu-painel-v1'; // Preserve the storage location during upgrades.
-const incomeCategories=()=>['Venda','Cashback','Dividendo','Rentabilidade'].map((name,i)=>({id:'income-category-'+i,name}));
+const incomeCategories=()=>['Venda','Cashback','Dividendo','Rentabilidade','Salário'].map((name,i)=>({id:'income-category-'+i,name}));
 const defaultCategories=()=>['Carro','Alimentação','Cartão','Compras online','Compras físicas','Outros'].map((name,i)=>({id:'category-'+i,name,images:[]}));
 const emptyProfile=()=>({name:'Meu perfil',taskCompletions:[],daysResolved:[],goalMilestones:[]});
 const empty=()=>({version:3,tasks:[],goals:[],transactions:[],categories:defaultCategories(),closings:[],profile:emptyProfile(),routines:[],weekReviews:[],openings:[],investments:[],investorDays:[]});
