@@ -21,9 +21,16 @@
  }
  dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.action){dialog.close();return}if(b.dataset.interface)preferences.style=b.dataset.interface;else if(b.dataset.tone)preferences.mode=b.dataset.tone;else if(b.dataset.color)preferences.palette=b.dataset.color;else return;apply();try{localStorage.setItem(key,JSON.stringify(preferences))}catch{}});apply();
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
- // One update per animation frame, only for pointer-capable devices.
- let frame=0,lastCard=null;
- document.addEventListener('pointermove',event=>{if(reduce.matches||event.pointerType!=='mouse')return;const card=event.target.closest('button.summary');if(!card)return;if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const box=card.getBoundingClientRect();card.style.setProperty('--pointer-x',`${event.clientX-box.left}px`);card.style.setProperty('--pointer-y',`${event.clientY-box.top}px`);lastCard=card;frame=0})},{passive:true});
- document.addEventListener('pointerout',event=>{if(lastCard&&!lastCard.contains(event.relatedTarget)){lastCard.style.removeProperty('--pointer-x');lastCard.style.removeProperty('--pointer-y');lastCard=null}},{passive:true});
+ const clickable='button,a[href],summary,[role="button"],[role="tab"],label.image-upload';
+ let frame=0,active=null;
+ function clearGlow(){if(frame)cancelAnimationFrame(frame);frame=0;if(active){active.classList.remove('pointer-lit');active.style.removeProperty('--pointer-x');active.style.removeProperty('--pointer-y')}active=null}
+ document.addEventListener('pointermove',event=>{
+  if(event.pointerType!=='mouse')return;
+  const target=event.target.closest(clickable);
+  if(!target||target.matches(':disabled,[aria-disabled="true"]')||target.closest('[inert]')){clearGlow();return}
+  if(active!==target){clearGlow();active=target;if(!target.querySelector(':scope > .interaction-glow')){if(getComputedStyle(target).position==='static')target.style.position='relative';const glow=document.createElement('span');glow.className='interaction-glow';glow.setAttribute('aria-hidden','true');target.append(glow)}target.classList.add('pointer-lit')}
+  if(frame)cancelAnimationFrame(frame);const x=event.clientX,y=event.clientY;frame=requestAnimationFrame(()=>{if(active!==target)return;const box=target.getBoundingClientRect();target.style.setProperty('--pointer-x',reduce.matches?'50%':(x-box.left)+'px');target.style.setProperty('--pointer-y',reduce.matches?'50%':(y-box.top)+'px');frame=0});
+ },{passive:true});
+ document.addEventListener('pointerout',event=>{if(active&&!active.contains(event.relatedTarget))clearGlow()},{passive:true});
+ window.addEventListener('blur',clearGlow);
 })();
-
